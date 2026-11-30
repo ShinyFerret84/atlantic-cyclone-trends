@@ -40,7 +40,7 @@ with st.container(border=True):
     st.markdown("""
     **Problem Statement:** Figuring out whether North Atlantic hurricanes are getting stronger over recent 
     decades, and how storm strength connects to storm size and early forecasting, is important for protecting 
-    coastal communities and planning emergency responses.
+    coastal communities and planning for emergency responses.
 
     **Data & Methodology:** Using 50 years of 6-hour storm tracking data (1975 to 2024), I cleaned out invalid 
     negative values and grouped the records by individual storm so each row represents one independent system. 
@@ -50,9 +50,9 @@ with st.container(border=True):
     storms early on, along with a LangChain and Gemini API assistant.
 
      **Key Takeaways:**
-    * **Primary (Peak Wind Speed):** Storm-level average peak winds increased significantly from `58.39 kt` (1975-1999) to `68.82 kt` (2000-2024) ($t = 4.62$, one-tailed $p = 2.27 \times 10^{-6}$).
+    * **Primary (Peak Wind Speed):** Storm-level average peak winds increased significantly from `58.39 kt` (1975-1999) to `68.82 kt` (2000-2024) ($t = 4.62$, one-tailed $p = 2.27 \\times 10^{-6}$).
     * **Primary (Category 4-5 Share):** The share of Category 4-5 hurricanes rose significantly from `8.06%` (30/372) in 1975-1999 to `13.07%` (57/436) in 2000-2024 ($z = 2.29$, one-tailed $p = 0.0110$).
-    * **Secondary (Size & Modeling):** Storm diameter did not differ significantly across Categories 1-5 (ANOVA $F = 1.57$, $p = 0.1855$), though rank correlation showed a moderate-to-strong link between size and peak wind ($\rho = 0.70$). For early `is_major_hurricane` prediction, Logistic Regression achieved `0.7866` ROC-AUC (`0.3891` PR-AUC) while Random Forest achieved `0.7765` ROC-AUC (`0.4489` PR-AUC).
+    * **Secondary (Size & Modeling):** Storm diameter did not differ significantly across Categories 1-5 (ANOVA $F = 1.57$, $p = 0.1855$), though rank correlation showed a moderate-to-strong link between size and peak wind ($\\rho = 0.70$). For early `is_major_hurricane` prediction, Logistic Regression achieved `0.7866` ROC-AUC (`0.3891` PR-AUC) while Random Forest achieved `0.7765` ROC-AUC (`0.4489` PR-AUC).
     """)
 
 
@@ -181,6 +181,7 @@ plt.tight_layout()
 fig1.savefig("figures/fig1_intensity_trends.png", dpi=200)
 st.pyplot(fig1)
 st.caption("**Figure 1:** Yearly averages and 5-year rolling trends for storm peak wind, minimum pressure, and Category 4-5 share (1975 to 2024).")
+st.markdown("**Interpretation:** The 5-year rolling averages show a noticeable upward shift in mean peak wind speed (from ~50-60 kt in the late 1970s-1980s to ~65-73 kt after the mid-1990s) and a higher baseline share of Category 4-5 storms, while minimum central pressure shows wider year-to-year swings without a steady downward drop.")
 
 # Figure 2: Decadal Boxplots
 fig2, axes2 = plt.subplots(1, 2, figsize=(12, 4.5))
@@ -196,6 +197,7 @@ plt.tight_layout()
 fig2.savefig("figures/fig2_decadal_boxplots.png", dpi=200)
 st.pyplot(fig2)
 st.caption("**Figure 2:** Storm-level peak wind speed and minimum central pressure grouped by decade.")
+st.markdown("**Interpretation:** Decadal boxplots show median peak winds rising from the 1970s-1980s into the 1990s-2020s, while central pressure medians remain relatively stable around ~988-992 mb with extreme Category 4-5 outliers appearing across multiple decades.")
 
 # Hypothesis Test 1: Welch's One-Tailed t-Test on Peak Wind
 hist_storms = storms[storms["era"] == "Historical (1975-1999)"]
@@ -237,7 +239,7 @@ st.markdown(f"""
 # ==============================================================================
 st.header("3. Secondary Analysis (2004 to 2024): Storm Size, Strength, and Machine Learning")
 
-# Figure 3: Boxplot + Stripplot Across Categories (replacing Violin Plot)
+# Figure 3: Boxplot + Stripplot Across Categories
 cat_storms = storms_size[storms_size["peak_category"].between(1, 5)]
 fig3, ax3 = plt.subplots(figsize=(9, 4.5))
 sns.boxplot(data=cat_storms, x="peak_category", y="max_ts_diameter", palette="viridis", showfliers=False, ax=ax3)
@@ -249,6 +251,7 @@ plt.tight_layout()
 fig3.savefig("figures/fig3_diameter_by_category.png", dpi=200)
 st.pyplot(fig3)
 st.caption("**Figure 3:** Boxplots and individual storm points showing maximum tropical-storm-force wind diameter across Categories 1 to 5 (2004 to 2024).")
+st.markdown("**Interpretation:** While median tropical-storm-force diameter drifts upward slightly from Category 1 (~240 nmi) to Category 4-5 (~400-425 nmi), the wide spread and overlapping boxes explain why the one-way ANOVA does not find a statistically significant difference across categories.")
 
 # One-Way ANOVA
 cat_groups = [
@@ -276,45 +279,46 @@ col_s.dataframe(storms_size[corr_cols].corr(method="spearman").round(4))
 
 # Machine Learning: Baseline vs. Advanced
 st.subheader("3.3 Machine Learning Models and Threshold Tuning")
-st.markdown("Here I compare a simple baseline model (**Logistic Regression**) with a tree-based model (**Random Forest**) to see how well a storm's starting location, timing, and pressure predict extreme severity.")
+st.markdown("Here I compared a simple baseline model (**Logistic Regression**) with a tree-based model (**Random Forest**) to see how well a storm's starting location, timing, and pressure predict extreme severity.")
 
-target_choice = st.selectbox("Pick what to predict:", ["is_major_hurricane", "is_expansive_storm"])
-features = ["init_lat", "init_long", "init_day_of_season", "init_pressure"]
+for target_choice in ["is_major_hurricane", "is_expansive_storm"]:
+    st.markdown(f"#### Target: `{target_choice}`")
+    features = ["init_lat", "init_long", "init_day_of_season", "init_pressure"]
 
-ml_df = storms_size[features + [target_choice]].dropna()
-X_train, X_test, y_train, y_test = train_test_split(
-    ml_df[features],
-    ml_df[target_choice],
-    test_size=0.25,
-    random_state=42,
-    stratify=ml_df[target_choice],
-)
-
-models = {
-    "Baseline: Logistic Regression": make_pipeline(
-        StandardScaler(), LogisticRegression(class_weight="balanced", random_state=42)
-    ),
-    "Advanced: Random Forest": RandomForestClassifier(
-        n_estimators=200, max_depth=6, class_weight="balanced", random_state=42
-    ),
-}
-
-for name, model in models.items():
-    model.fit(X_train, y_train)
-    probs = model.predict_proba(X_test)[:, 1]
-    precisions, recalls, thresholds = precision_recall_curve(y_test, probs)
-    f1s = 2 * (precisions[:-1] * recalls[:-1]) / (precisions[:-1] + recalls[:-1] + 1e-8)
-    best_idx = int(np.argmax(f1s))
-    best_thresh = thresholds[best_idx]
-    preds = (probs >= best_thresh).astype(int)
-
-    st.markdown(f"**{name}**")
-    st.write(
-        f"**ROC-AUC:** `{roc_auc_score(y_test, probs):.4f}` | "
-        f"**PR-AUC:** `{average_precision_score(y_test, probs):.4f}` | "
-        f"**Tuned Threshold:** `{best_thresh:.3f}`"
+    ml_df = storms_size[features + [target_choice]].dropna()
+    X_train, X_test, y_train, y_test = train_test_split(
+        ml_df[features],
+        ml_df[target_choice],
+        test_size=0.25,
+        random_state=42,
+        stratify=ml_df[target_choice],
     )
-    st.text(classification_report(y_test, preds, zero_division=0))
+
+    models = {
+        "Baseline: Logistic Regression": make_pipeline(
+            StandardScaler(), LogisticRegression(class_weight="balanced", random_state=42)
+        ),
+        "Advanced: Random Forest": RandomForestClassifier(
+            n_estimators=200, max_depth=6, class_weight="balanced", random_state=42
+        ),
+    }
+
+    for name, model in models.items():
+        model.fit(X_train, y_train)
+        probs = model.predict_proba(X_test)[:, 1]
+        precisions, recalls, thresholds = precision_recall_curve(y_test, probs)
+        f1s = 2 * (precisions[:-1] * recalls[:-1]) / (precisions[:-1] + recalls[:-1] + 1e-8)
+        best_idx = int(np.argmax(f1s))
+        best_thresh = thresholds[best_idx]
+        preds = (probs >= best_thresh).astype(int)
+
+        st.markdown(f"**{name}**")
+        st.write(
+            f"**ROC-AUC:** `{roc_auc_score(y_test, probs):.4f}` | "
+            f"**PR-AUC:** `{average_precision_score(y_test, probs):.4f}` | "
+            f"**Tuned Threshold:** `{best_thresh:.3f}`"
+        )
+        st.text(classification_report(y_test, preds, zero_division=0))
 
 # ==============================================================================
 # 4. AI-ASSISTED INTERPRETATION (LANGCHAIN + GEMINI API)
@@ -323,7 +327,7 @@ st.header("4. AI-Assisted Interpretation (LangChain + Gemini API)")
 user_prompt = st.text_area(
     "Enter a prompt for the Gemini assistant:",
     value=(
-        f"Given Welch's t-test (t={t_stat:.2f}, p={p_val_t:.4f}) on peak winds, "
+        f"Given Welch's t-test (t={t_stat:.2f}, p={p_val_t:.2e}) on peak winds, "
         f"the Two-Proportion z-test (z={z_stat:.2f}, p={p_val_prop:.4e}) on Category 4-5 share, "
         f"and ANOVA (F={f_stat:.2f}, p={p_val_anova:.4e}) on storm diameter, "
         "what data or weather measurement limits should I mention in my conclusion?"
@@ -361,8 +365,18 @@ if st.button("Run LangChain Analysis"):
         except Exception as e:
             st.error(f"Gemini API error: {e}")
 
+# ==============================================================================
+# 5. FINAL CONCLUSIONS & LIMITATIONS
+# ==============================================================================
+st.header("5. Final Conclusions and Limitations")
 st.markdown("""
-### Critical Evaluation Log
-* **Prompt 1 (Missing Diameter Data):** *The AI suggested dropping every row missing `tropicalstorm_force_diameter`.* **Decision: Modified.** Dropping those rows would erase all 1975 to 2003 wind data, so I kept a two-part split instead (1975 to 2024 for wind strength, and 2004 to 2024 for storm size).
-* **Prompt 2 (Imbalanced Major Hurricane Classes):** *The AI suggested using a standard 0.50 cutoff.* **Decision: Modified.** Because major hurricanes make up a smaller share of storms, I used `class_weight="balanced"` and tuned the probability threshold using the precision-recall F1 score.
+### Summary of Findings
+* **Storm Intensity (1975 to 2024):** North Atlantic tropical cyclones in 2000-2024 recorded significantly higher storm-level peak winds (`68.82 kt` vs. `58.39 kt`, $p = 2.27 \\times 10^{-6}$) and a significantly higher share of Category 4-5 hurricanes (`13.07%` vs. `8.06%`, $p = 0.0110$) compared to 1975-1999. Both findings remain statistically significant even under a stricter Bonferroni-adjusted threshold ($\\alpha = 0.05 / 3 = 0.0167$).
+* **Storm Size vs. Strength (2004 to 2024):** Physical wind diameter did not differ significantly across Categories 1-5 in the one-way ANOVA ($F = 1.57$, $p = 0.1855$), showing that compact storms can still reach high wind categories and wide storms are not limited to Category 4-5. However, rank correlation shows a clear monotonic relationship between `max_ts_diameter` and `peak_wind` ($\\rho = 0.6971$) and `min_pressure` ($\\rho = -0.7623$).
+* **Early Severity Prediction:** Using only initial storm coordinates, day of season, and initial central pressure, both Logistic Regression (`0.7866` ROC-AUC) and Random Forest (`0.7765` ROC-AUC, higher `0.4489` PR-AUC) captured meaningful early signal for `is_major_hurricane` after tuning thresholds for class imbalance.
+
+### Limitations & Future Work
+* **Historical Detection Bias:** Storms in the 1970s and 1980s over the open ocean had sparser satellite and aircraft coverage than modern storms, which may understate historical peak winds.
+* **Category Threshold ("Cliff") Effect:** Grouping storms into Category 4-5 vs. all others treats 129 kt and 130 kt differently despite minimal physical difference, which is why testing continuous `peak_wind` alongside Category 4-5 share was essential.
+* **Confounding Environmental Drivers:** This dataset tracks storm attributes without sea surface temperatures, vertical wind shear, or El Nino/La Nina indices, so results describe observed trends rather than direct causal mechanisms.
 """)
