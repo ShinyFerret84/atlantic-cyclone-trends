@@ -380,3 +380,5 @@ st.markdown("""
 * **Category Threshold ("Cliff") Effect:** Grouping storms into Category 4-5 vs. all others treats 129 kt and 130 kt differently despite minimal physical difference, which is why testing continuous `peak_wind` alongside Category 4-5 share was essential.
 * **Confounding Environmental Drivers:** This dataset tracks storm attributes without sea surface temperatures, vertical wind shear, or El Nino/La Nina indices, so results describe observed trends rather than direct causal mechanisms.
 """)
+
+st.markdown("""Link to GitHub Repository: https://github.com/ShinyFerret84/atlantic-cyclone-trends""")
