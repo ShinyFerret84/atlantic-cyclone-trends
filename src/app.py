@@ -49,7 +49,10 @@ with st.container(border=True):
     size relates to intensity and compares Logistic Regression and Random Forest models for predicting severe 
     storms early on, along with a LangChain and Gemini API assistant.
 
-    
+     **Key Takeaways:**
+    * **Primary (Peak Wind Speed):** Storm-level average peak winds increased significantly from `58.39 kt` (1975-1999) to `68.82 kt` (2000-2024) ($t = 4.62$, one-tailed $p = 2.27 \times 10^{-6}$).
+    * **Primary (Category 4-5 Share):** The share of Category 4-5 hurricanes rose significantly from `8.06%` (30/372) in 1975-1999 to `13.07%` (57/436) in 2000-2024 ($z = 2.29$, one-tailed $p = 0.0110$).
+    * **Secondary (Size & Modeling):** Storm diameter did not differ significantly across Categories 1-5 (ANOVA $F = 1.57$, $p = 0.1855$), though rank correlation showed a moderate-to-strong link between size and peak wind ($\rho = 0.70$). For early `is_major_hurricane` prediction, Logistic Regression achieved `0.7866` ROC-AUC (`0.3891` PR-AUC) while Random Forest achieved `0.7765` ROC-AUC (`0.4489` PR-AUC).
     """)
 
 
@@ -331,14 +334,32 @@ if st.button("Run LangChain Analysis"):
     if not os.getenv("GOOGLE_API_KEY"):
         st.warning("Set GOOGLE_API_KEY in your terminal before running the Gemini API call.")
     else:
-        llm = ChatGoogleGenerativeAI(model="gemini-3.8-flash", temperature=0.2)
-        prompt = ChatPromptTemplate.from_messages([
-            ("system", "You are a helpful data science assistant. Keep your answer clear, concise, and point out any statistical caveats."),
-            ("human", "{question}"),
-        ])
-        chain = prompt | llm
-        ai_response = chain.invoke({"question": user_prompt}).content
-        st.info(ai_response)
+        try:
+            with st.spinner("Waiting for Gemini..."):
+                llm = ChatGoogleGenerativeAI(
+                    model="gemini-3.1-flash-lite",
+                    temperature=0.2,
+                    timeout=60,
+                    max_retries=3,
+                )
+                prompt = ChatPromptTemplate.from_messages([
+                    ("system", "You are a helpful data science assistant. Keep your answer clear, concise, and point out any statistical caveats."),
+                    ("human", "{question}"),
+                ])
+                chain = prompt | llm
+                
+                raw_content = chain.invoke({"question": user_prompt}).content
+                if isinstance(raw_content, list):
+                    ai_response = "\n\n".join(
+                        block["text"]
+                        for block in raw_content
+                        if isinstance(block, dict) and block.get("type") == "text"
+                    )
+                else:
+                    ai_response = raw_content
+                st.info(ai_response)
+        except Exception as e:
+            st.error(f"Gemini API error: {e}")
 
 st.markdown("""
 ### Critical Evaluation Log
